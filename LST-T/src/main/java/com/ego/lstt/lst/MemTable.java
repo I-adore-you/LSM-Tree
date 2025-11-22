@@ -7,6 +7,9 @@ public class MemTable {
     private final long maxSize;
     private volatile long currentSize;
 
+    // 估算每个KeyValue对象的开销（简化计算）
+    private static final long KV_OVERHEAD = 50; // 对象头、引用等开销
+
     public MemTable(long maxSize) {
         this.skipListMap = new ConcurrentSkipListMap<>();
         this.maxSize = maxSize;
@@ -15,24 +18,50 @@ public class MemTable {
 
     public void put(String key, String value) {
         KeyValue kv = new KeyValue(key, value, System.currentTimeMillis());
-        // 计算新数据大小并更新当前内存表大小
-        // 注意：这是一个简化的计算，实际中需要考虑对象开销等
-        long newEntrySize = key.getBytes().length + value.getBytes().length;
+        updateSize(key, kv);
+        skipListMap.put(key, kv);
+    }
+
+    // 删除操作：添加删除标记
+    public void delete(String key) {
+        KeyValue tombstone = KeyValue.createTombstone(key, System.currentTimeMillis());
+        updateSize(key, tombstone);
+        skipListMap.put(key, tombstone);
+    }
+
+    private void updateSize(String key, KeyValue newKv) {
         synchronized (this) {
+            long newEntrySize = estimateSize(newKv);
+            
             // 如果键已存在，需要先减去旧值的大小
             if (skipListMap.containsKey(key)) {
                 KeyValue oldKv = skipListMap.get(key);
-                long oldValueSize = oldKv.getValue().getBytes().length;
-                newEntrySize -= oldValueSize; // 新条目大小需扣除被覆盖的旧值大小
+                long oldEntrySize = estimateSize(oldKv);
+                currentSize -= oldEntrySize;
             }
-            skipListMap.put(key, kv);
+            
             currentSize += newEntrySize;
         }
     }
 
+    // 更准确地估算大小
+    private long estimateSize(KeyValue kv) {
+        long keySize = kv.getKey() != null ? kv.getKey().getBytes().length : 0;
+        long valueSize = kv.getValue() != null ? kv.getValue().getBytes().length : 0;
+        // 加上对象开销和Map中的引用开销
+        return keySize + valueSize + KV_OVERHEAD + 8; // 8字节用于Map中的引用
+    }
+
     public String get(String key) {
         KeyValue kv = skipListMap.get(key);
-        return (kv != null) ? kv.getValue() : null;
+        if (kv == null) {
+            return null;
+        }
+        // 如果是删除标记，返回null
+        if (kv.isDeleted()) {
+            return null;
+        }
+        return kv.getValue();
     }
 
     public boolean isFull() {

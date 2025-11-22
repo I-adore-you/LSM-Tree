@@ -1,0 +1,18 @@
+# LSM-Tree 配置文件示例
+# 复制此文件为 lsm-tree.properties 并修改配置值
+
+# MemTable 大小阈值（字节），超过此值会触发刷盘
+lsm.memtable.threshold=10485760
+
+# 数据目录路径
+lsm.data.dir=./data
+
+# 触发压缩的SSTable数量阈值
+lsm.compaction.threshold=3
+
+# 稀疏索引间隔（每隔N个key建立一个索引）
+lsm.sparse.index.interval=10
+
+# 布隆过滤器误判率（0.0-1.0之间，越小越准确但占用空间越大）
+lsm.bloom.filter.false.positive.rate=0.01
+
