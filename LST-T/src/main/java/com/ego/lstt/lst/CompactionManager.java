@@ -1,8 +1,5 @@
 package com.ego.lstt.lst;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
@@ -11,7 +8,6 @@ import java.io.InputStreamReader;
 import java.util.*;
 
 public class CompactionManager {
-    private static final Logger logger = LoggerFactory.getLogger(CompactionManager.class);
 
     // 执行压缩，返回新的SSTable，并删除旧的SSTable文件
     public static SSTable performCompaction(List<SSTable> oldSSTables, String newSSTablePath) throws IOException {
@@ -53,13 +49,13 @@ public class CompactionManager {
         for (SSTable oldSSTable : oldSSTables) {
             File oldFile = oldSSTable.getFile();
             if (oldFile.exists() && oldFile.delete()) {
-                logger.info("Deleted old SSTable: {}", oldFile.getName());
+                SimpleLogger.info("Deleted old SSTable: " + oldFile.getName());
             } else {
-                logger.warn("Failed to delete old SSTable: {}", oldFile.getName());
+                SimpleLogger.warn("Failed to delete old SSTable: " + oldFile.getName());
             }
         }
 
-        logger.info("Compaction completed. New SSTable: {}", newSSTable.getFile().getName());
+        SimpleLogger.info("Compaction completed. New SSTable: " + newSSTable.getFile().getName());
         return newSSTable;
     }
 }

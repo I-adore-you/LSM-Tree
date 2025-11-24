@@ -2,6 +2,26 @@ package com.ego.lstt.lst;
 
 import java.io.IOException;
 
+// 简单的日志工具类，用于替换SLF4J
+class SimpleLogger {
+    public static void info(String message) {
+        System.out.println("[INFO] " + message);
+    }
+    
+    public static void warn(String message) {
+        System.out.println("[WARN] " + message);
+    }
+    
+    public static void error(String message) {
+        System.err.println("[ERROR] " + message);
+    }
+    
+    public static void error(String message, Throwable e) {
+        System.err.println("[ERROR] " + message);
+        e.printStackTrace();
+    }
+}
+
 /**
  * LSM-Tree 使用示例和测试类
  * 展示如何使用LSM-Tree的各种功能
@@ -28,6 +48,9 @@ public class LSMTest {
 
         // 测试6: 更新操作测试
         testUpdateOperations();
+
+        // 测试7: 多实例管理器测试
+        testMultiInstanceManager();
 
         System.out.println("\n=== LSM-Tree 测试完成 ===");
     }
@@ -237,6 +260,60 @@ public class LSMTest {
             if (lsmTree != null) {
                 try {
                     lsmTree.close();
+                } catch (IOException e) {
+                    e.printStackTrace();
+                }
+            }
+        }
+        System.out.println();
+    }
+
+    /**
+     * 测试7: 多实例管理器测试
+     */
+    private static void testMultiInstanceManager() {
+        System.out.println("【测试7】多实例管理器测试");
+        LSMTreeManager manager = null;
+        try {
+            // 创建管理器
+            manager = new LSMTreeManager("./test-data-manager");
+            System.out.println("  ✓ 创建LSMTreeManager成功");
+            
+            // 获取不同命名空间的实例
+            SimpleLSMTree userData = manager.getInstance("user");
+            SimpleLSMTree orderData = manager.getInstance("order");
+            SimpleLSMTree productData = manager.getInstance("product");
+            System.out.println("  ✓ 创建3个不同命名空间的实例");
+            
+            // 验证数据隔离
+            userData.put("key1", "user_value1");
+            orderData.put("key1", "order_value1");
+            productData.put("key1", "product_value1");
+            System.out.println("  ✓ 在不同实例中写入相同key的不同值");
+            
+            // 验证数据隔离
+            assert "user_value1".equals(userData.get("key1"));
+            assert "order_value1".equals(orderData.get("key1"));
+            assert "product_value1".equals(productData.get("key1"));
+            System.out.println("  ✓ 数据隔离验证成功");
+            
+            // 验证实例管理
+            assert manager.hasInstance("user");
+            assert manager.getInstanceCount() == 3;
+            System.out.println("  ✓ 实例管理功能正常");
+            
+            // 验证获取已存在的实例
+            SimpleLSMTree userData2 = manager.getInstance("user");
+            assert userData == userData2; // 应该是同一个实例
+            System.out.println("  ✓ 获取已存在实例返回同一对象");
+            
+        } catch (IOException e) {
+            System.err.println("  ✗ 测试失败: " + e.getMessage());
+            e.printStackTrace();
+        } finally {
+            if (manager != null) {
+                try {
+                    manager.closeAll();
                 } catch (IOException e) {
                     e.printStackTrace();
                 }
